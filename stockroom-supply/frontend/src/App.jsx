@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createRequest, fetchHealth, fetchMaterials, fetchRequests } from "./api/requestsApi";
+import { approveRequest, createRequest, fetchHealth, fetchMaterials, fetchRequests } from "./api/requestsApi";
 
 const INITIAL_FORM = {
   materialId: "1",
@@ -28,10 +28,14 @@ export default function App() {
   const [materials, setMaterials] = useState([]);
   const [requests, setRequests] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
-  const [filters, setFilters] = useState({ status: "" });
+  const [filters, setFilters] = useState({ status: "", month: "" });
   const [banner, setBanner] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [approvingId, setApprovingId] = useState(null);
 
   async function refreshList(nextFilters = filters) {
+    setLoading(true);
     try {
       const [healthData, requestsData, materialsData] = await Promise.all([
         fetchHealth(),
@@ -43,6 +47,8 @@ export default function App() {
       setMaterials(materialsData.materials);
     } catch (err) {
       setBanner({ type: "err", text: err.message });
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -52,6 +58,8 @@ export default function App() {
 
   async function handleCreate(event) {
     event.preventDefault();
+    setCreating(true);
+    setBanner(null);
     try {
       const data = await createRequest({ ...form, materialId: Number(form.materialId), quantity: Number(form.quantity) });
       setBanner({ type: "ok", text: `Đã tạo yêu cầu #${data.request.id}` });
@@ -59,6 +67,22 @@ export default function App() {
       await refreshList();
     } catch (err) {
       setBanner({ type: "err", text: err.message });
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleApprove(requestId) {
+    setApprovingId(requestId);
+    setBanner(null);
+    try {
+      const data = await approveRequest(requestId);
+      setBanner({ type: "ok", text: `Đã duyệt yêu cầu #${data.request.id}` });
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    } finally {
+      setApprovingId(null);
     }
   }
 
@@ -118,7 +142,9 @@ export default function App() {
           <label>
             Số lượng <input type="number" min="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
           </label>
-          <button type="submit">Tạo yêu cầu</button>
+          <button type="submit" disabled={creating}>
+            {creating ? "Đang tạo..." : "Tạo yêu cầu"}
+          </button>
         </form>
       </div>
 
@@ -130,11 +156,23 @@ export default function App() {
               <option key={value} value={value}>{label}</option>
             ))}
           </select>
+          <input
+            type="month"
+            aria-label="Lọc theo tháng"
+            value={filters.month}
+            onChange={(e) => changeFilter("month", e.target.value)}
+          />
+          {filters.month && (
+            <button type="button" className="secondary" onClick={() => changeFilter("month", "")}>
+              Bỏ lọc tháng
+            </button>
+          )}
+          {loading && <span className="loading-text">Đang tải...</span>}
         </div>
         <table>
           <thead>
             <tr>
-              <th>ID</th><th>Vật tư</th><th>Phòng ban</th><th>Ngày cần</th><th>Số lượng</th><th>Tiền hàng</th><th>Trạng thái</th>
+              <th>ID</th><th>Vật tư</th><th>Phòng ban</th><th>Ngày cần</th><th>Số lượng</th><th>Tiền hàng</th><th>Trạng thái</th><th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -147,8 +185,24 @@ export default function App() {
                 <td>{request.quantity}</td>
                 <td>{money(request.baseAmount + request.addedAmount)}</td>
                 <td>{STATUS_LABELS[request.status] || request.status}</td>
+                <td>
+                  {request.status === "PENDING" && (
+                    <button
+                      type="button"
+                      disabled={approvingId === request.id}
+                      onClick={() => handleApprove(request.id)}
+                    >
+                      {approvingId === request.id ? "Đang duyệt..." : "Duyệt"}
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
+            {!loading && requests.length === 0 && (
+              <tr>
+                <td colSpan="8" className="empty-row">Không có yêu cầu nào phù hợp.</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
