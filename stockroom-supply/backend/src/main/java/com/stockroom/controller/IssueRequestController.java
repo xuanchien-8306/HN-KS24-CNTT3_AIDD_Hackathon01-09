@@ -1,6 +1,8 @@
 package com.stockroom.controller;
 
 import com.stockroom.dto.CreateIssueRequest;
+import com.stockroom.dto.IncreaseQuantityRequest;
+import com.stockroom.dto.IssueSupplyRequest;
 import com.stockroom.model.IssueRequest;
 import com.stockroom.service.IssueRequestService;
 import java.util.List;
@@ -25,6 +27,11 @@ public class IssueRequestController {
     return Map.of("requests", issueRequestService.listRequests(status, month));
   }
 
+  @GetMapping("/{id}")
+  public Map<String, Object> getRequestDetail(@PathVariable Long id) {
+    return issueRequestService.getRequestDetail(id);
+  }
+
   @PostMapping
   public ResponseEntity<Map<String, IssueRequest>> createRequest(@RequestBody CreateIssueRequest request) {
     IssueRequest created = issueRequestService.createRequest(request);
@@ -34,5 +41,21 @@ public class IssueRequestController {
   @PostMapping("/{id}/approve")
   public Map<String, IssueRequest> approveRequest(@PathVariable Long id) {
     return Map.of("request", issueRequestService.approveRequest(id));
+  }
+
+  @PostMapping("/{id}/increase")
+  public Map<String, Object> increaseQuantity(
+      @PathVariable Long id,
+      @RequestBody(required = false) IncreaseQuantityRequest request) {
+    Integer newQuantity = request != null ? request.getNewQuantity() : null;
+    return issueRequestService.increaseQuantity(id, newQuantity);
+  }
+
+  @PostMapping("/{id}/issue")
+  public Map<String, IssueRequest> issueRequest(
+      @PathVariable Long id,
+      @RequestBody(required = false) IssueSupplyRequest request) {
+    String deliveryType = request != null ? request.getDeliveryType() : null;
+    return Map.of("request", issueRequestService.issueRequest(id, deliveryType));
   }
 }

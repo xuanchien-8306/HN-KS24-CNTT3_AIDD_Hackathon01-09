@@ -116,4 +116,25 @@ class IssueRequestControllerTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error").value("The needed date has passed"));
   }
+
+  @Test
+  void increaseQuantity_floatPayload_returns400() throws Exception {
+    mockMvc.perform(post("/api/requests/1/increase")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"newQuantity\":25.5}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("Invalid JSON payload"));
+  }
+
+  @Test
+  void increaseQuantity_missingPayload_returns400() throws Exception {
+    when(issueRequestService.increaseQuantity(1L, null))
+        .thenThrow(new ApiException(HttpStatus.BAD_REQUEST, "newQuantity is required"));
+
+    mockMvc.perform(post("/api/requests/1/increase")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("newQuantity is required"));
+  }
 }
